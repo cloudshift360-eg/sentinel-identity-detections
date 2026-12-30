@@ -1,0 +1,18 @@
+// MFA fatigue: one account declining push after push, which is the pattern before
+// an attacker gets a tired approval.
+// Table: SigninLogs. ResultType 500121 is "authentication failed, user declined MFA".
+// Confirm the code against your tenant: Microsoft has changed these before.
+// Tune: denialsThreshold. Some helpdesk-driven users decline a few times a day.
+let denialsThreshold = 5;
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType == "500121"
+| summarize Denials = count(),
+            FirstDenial = min(TimeGenerated),
+            LastDenial = max(TimeGenerated),
+            Apps = make_set(AppDisplayName, 5)
+        by UserPrincipalName, IPAddress
+| where Denials >= denialsThreshold
+| project UserPrincipalName, IPAddress, Denials, FirstDenial, LastDenial, Apps
+| order by Denials desc
+| take 50

@@ -1,0 +1,23 @@
+// Spray that worked: an address fails several times, then signs in successfully.
+// This is the one worth a ticket, because a spray alone is just noise.
+// Table: SigninLogs.
+// Tune: failuresThreshold and the window. Expect noise from users who fat-finger a
+// password twice, which is why the default is five failures.
+let window = 1h;
+let failuresThreshold = 5;
+let failures = SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType != "0"
+| summarize Failures = count(), FirstFail = min(TimeGenerated), LastFail = max(TimeGenerated)
+        by IPAddress, UserPrincipalName
+| where Failures >= failuresThreshold;
+let successes = SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType == "0"
+| project SuccessTime = TimeGenerated, IPAddress, UserPrincipalName, AppDisplayName, Location;
+successes
+| join kind=inner (failures) on IPAddress, UserPrincipalName
+| where SuccessTime between (LastFail .. LastFail + window)
+| project SuccessTime, IPAddress, UserPrincipalName, AppDisplayName, Failures, FirstFail, LastFail, Location
+| order by SuccessTime desc
+| take 50

@@ -1,0 +1,14 @@
+// Legacy authentication that ignores MFA. If this returns rows, something still
+// depends on a protocol your Conditional Access policy cannot protect.
+// Table: SigninLogs.
+// Tune: some tenants keep SMTP AUTH for a scanner or a printer. Find those first,
+// then block the protocol instead of tuning this query forever.
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where ClientAppUsed in ("Other clients", "IMAP4", "POP3", "SMTP", "Authenticated SMTP", "Exchange ActiveSync")
+| summarize Attempts = count(),
+            Successes = countif(ResultType == "0"),
+            Users = dcount(UserPrincipalName)
+        by ClientAppUsed, IPAddress
+| order by Attempts desc
+| take 50

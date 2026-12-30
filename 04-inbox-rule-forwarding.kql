@@ -1,0 +1,13 @@
+// A mailbox rule that forwards, redirects or hides mail. The usual next step after
+// a mailbox takeover, and the reason the mail keeps arriving after the password change.
+// Table: OfficeActivity (Exchange Online audit log).
+// Tune: add your own known forwarding tools. Remove DeleteMessage if your helpdesk
+// legitimately sets cleanup rules.
+OfficeActivity
+| where TimeGenerated > ago(1d)
+| where Operation in ("New-InboxRule", "Set-InboxRule", "UpdateInboxRules")
+| extend ParametersText = tostring(Parameters)
+| where ParametersText has_any ("ForwardTo", "RedirectTo", "ForwardAsAttachmentTo", "DeleteMessage", "MoveToFolder")
+| project TimeGenerated, UserId, Operation, ClientIP, ParametersText
+| order by TimeGenerated desc
+| take 50

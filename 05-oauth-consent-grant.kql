@@ -1,0 +1,13 @@
+// A new OAuth consent grant or service principal. Illicit consent grants are how
+// an attacker gets mail and file access without ever holding a password.
+// Table: AuditLogs (Entra ID audit log).
+// Tune: keep a list of apps you have approved and filter them out, otherwise this
+// fires on every legitimate app rollout.
+AuditLogs
+| where TimeGenerated > ago(7d)
+| where OperationName in ("Consent to application", "Add service principal", "Add OAuth2PermissionGrant", "Add delegated permission grant")
+| extend InitiatedByUser = tostring(InitiatedBy.user.userPrincipalName)
+| extend AppName = tostring(TargetResources[0].displayName)
+| project TimeGenerated, OperationName, InitiatedByUser, AppName, Result
+| order by TimeGenerated desc
+| take 50
